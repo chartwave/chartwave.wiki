@@ -101,5 +101,55 @@ stateDiagram-v2
         --
         UploadChartOCI: Push OCI image to OCI registry
     }
+```
 
+## Deploying chart
+
+```mermaid
+stateDiagram-v2
+    DownloadChart: Download chart as archive or OCI image. Skip for local charts
+    DetectArch: Detect chart architecture (helm or chartwave v1)
+
+    [*] --> DownloadChart
+    DownloadChart --> DetectArch
+    DetectArch --> DeployHelm: if arch == helm
+    DetectArch --> DeployWave: if arch == chartwave
+    DeployHelm --> [*]
+    DeployWave --> [*]
+
+    DeployHelm: Deploy using Helm
+    state DeployHelm {
+        PrepareHelm: Prepare helm (copy from helmwave)
+        RunHelm: Run helm (copy from helmwave)
+
+        PrepareHelm --> RunHelm
+    }
+
+    DeployWave: Deploy using Chartwave
+    state DeployWave {
+        RunTemplater: Run templater (sprig or gomplate)
+        PreprocessDependencies: Try to process all dependencies (like self-dependencies or already known values)
+        BuildDependencies: Build dependencies graph for manifests (self-dependencies outside of graph)
+        AcquireLease: Acquire Kubernetes lease.coordination.k8s.io
+        SavePendingState: Save pending release state (secret?)
+        ApplyManifest: Apply manifest via kubectl apply
+        FetchManifest: Fetch applied manifest
+        ProcessDependencies: Process dependencies on applied manifest
+        SaveFailedState: Save failed release state
+        SaveSuccessState: Save succeeded release state (secret?)
+        ReleaseLease: Release Kubernetes lease.coordination.k8s.io
+
+        RunTemplater --> PreprocessDependencies
+        PreprocessDependencies --> BuildDependencies
+        BuildDependencies --> AcquireLease
+        AcquireLease --> SavePendingState
+        SavePendingState --> ApplyManifest
+        ApplyManifest --> FetchManifest
+        FetchManifest --> ProcessDependencies
+        ProcessDependencies --> ApplyManifest: Dependencies graph cycle
+        ApplyManifest --> SaveFailedState: Apply failed
+        ProcessDependencies --> SaveSuccessState: No more manifests in graph
+        SaveFailedState --> ReleaseLease
+        SaveSuccessState --> ReleaseLease
+    }
 ```
