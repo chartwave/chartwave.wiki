@@ -90,8 +90,6 @@ stateDiagram-v2
         --
         HelmPackageOCI: Create helm-compatible OCI image
         --
-        WavePackageArchive: Create chartwave v1 tar.gz archive
-        --
         WavePackageOCI: Create chartwave v1 OCI image
     }
 
